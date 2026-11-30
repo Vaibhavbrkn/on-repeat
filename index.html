@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b110c">
+<title>Playing for Jess</title>
+<meta name="description" content="Three songs. Turn the sound on.">
+<meta property="og:title" content="Playing for Jess">
+<meta property="og:description" content="Three songs. Turn the sound on.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://vaibhavbrkn.github.io/on-repeat/">
+<meta property="og:image" content="https://vaibhavbrkn.github.io/on-repeat/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,600&family=Figtree:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preload" href="img/gold.webp" as="image" type="image/webp">
+<style>
+  :root{
+    --sans:"Figtree", system-ui, -apple-system, Roboto, "Segoe UI", sans-serif;
+    --disp:"Cormorant Garamond", Georgia, serif;
+    --top:env(safe-area-inset-top, 0px); --bot:env(safe-area-inset-bottom, 0px);
+    --cue:#ffd60a; --acc:#ffd38a;
+  }
+  *{ box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  html,body{ height:100%; background:#1b110c; overflow:hidden; overscroll-behavior:none; -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+  body{ font-family:var(--sans); color:#fff; -webkit-font-smoothing:antialiased; touch-action:manipulation; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  button{ font:inherit; color:inherit; background:none; border:0; cursor:pointer; touch-action:manipulation; }
+  [hidden]{ display:none !important; }
+
+  #stage{ position:relative; width:100%; height:100vh; height:100dvh; margin:0 auto; overflow:hidden; background:#1b110c; isolation:isolate; touch-action:none; }
+  #stage[data-look="rose"]{ --acc:#ffa9c6; }
+  #stage[data-look="run"]{ --acc:#ffb688; }
+  @media (min-width:600px){
+    body{ display:grid; place-items:center; background:#120c09 url(img/gold-bg.webp) center/cover; }
+    body::before{ content:""; position:fixed; inset:0; background:rgba(14,8,6,.6); }
+    #stage{ width:430px; height:min(932px, 100dvh - 32px); border-radius:34px; box-shadow:0 30px 80px rgba(0,0,0,.55), 0 0 0 10px #2a1d16; }
+  }
+
+  /* ---------- her photo, the whole screen ---------- */
+  #slides{ position:absolute; inset:0; z-index:0; }
+  .slide{ position:absolute; inset:0; overflow:hidden; background:#1b110c; transition:transform .75s cubic-bezier(.65,.05,.25,1); }
+  .slide:not(.on){ visibility:hidden; transition:transform .75s cubic-bezier(.65,.05,.25,1), visibility 0s linear .75s; }
+  .slide.outL{ transform:translateX(-100%); }
+  .slide.outR{ transform:translateX(100%); }
+  .slide.inR{ transform:translateX(100%); transition:none; visibility:visible; }
+  .slide.inL{ transform:translateX(-100%); transition:none; visibility:visible; }
+  .slide .ph{ position:absolute; inset:0; }
+  .slide img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:54% 50%; display:block;
+    transform:scale(1.06) translate3d(var(--px, 0px), var(--py, 0px), 0); transition:transform .3s ease-out; }
+  .slide.run img{ object-position:52% 50%; }
+  .slide.snap .ph{ animation:snap .6s cubic-bezier(.3,1.5,.5,1); }
+  @keyframes snap{ 0%{ transform:scale(1.035); } 55%{ transform:scale(.992); } 100%{ transform:none; } }
+  #stage.intro .slide.on .ph{ transform:scale(1.14); opacity:0; }
+  .slide .ph{ transition:transform 1.8s cubic-bezier(.2,.7,.2,1), opacity 1.1s ease; }
+
+  #fx{ position:absolute; inset:0; z-index:1; width:100%; height:100%; pointer-events:none; }
+
+  /* the acrylic: a clear edge and a sheen that follows the phone (never over the video) */
+  #gloss{ position:absolute; inset:0; z-index:2; pointer-events:none; overflow:hidden;
+    box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.26), inset 0 0 50px rgba(255,255,255,.07); }
+  @media (min-width:600px){ #gloss{ border-radius:34px; } }
+  #gloss::before{ content:""; position:absolute; top:-30%; left:var(--sx, -70%); width:42%; height:160%; transform:rotate(18deg);
+    background:linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.14) 50%, rgba(255,255,255,0)); transition:left .3s ease-out; }
+  #stage.idle #gloss::before{ animation:sweep 9s ease-in-out infinite; }
+  #stage.sweep #gloss::before{ animation:sweep1 1.1s ease-in-out; }
+  @keyframes sweep{ 0%,55%{ left:-70%; } 85%,100%{ left:130%; } }
+  @keyframes sweep1{ 0%{ left:-70%; } 100%{ left:130%; } }
+
+  #shade{ position:absolute; inset:0; z-index:3; pointer-events:none;
+    background:linear-gradient(rgba(14,8,5,.55), rgba(14,8,5,0) calc(130px + var(--top))); }
+
+  /* ---------- top: which song, and who it's for ---------- */
+  #top{ position:absolute; z-index:4; left:0; right:0; top:0; padding:calc(10px + var(--top)) 12px 0; transition:opacity .8s ease .5s, transform .8s ease .5s; }
+  #segs{ display:flex; gap:6px; }
+  #segs button{ flex:1; height:20px; display:flex; align-items:center; }
+  #segs i{ position:relative; display:block; width:100%; height:3px; border-radius:3px; background:rgba(255,255,255,.35); overflow:hidden; }
+  #segs i b{ position:absolute; left:0; top:0; bottom:0; width:0; background:#fff; }
+  #segs .done i b{ width:100% !important; }
+  .from{ margin-top:4px; text-align:center; line-height:1.1; text-shadow:0 1px 8px rgba(0,0,0,.45); }
+  .from small{ display:block; font:700 10.5px var(--sans); letter-spacing:.24em; color:rgba(255,255,255,.8); }
+  .from b{ font:italic 600 24px var(--disp); }
+
+  /* ---------- the player, low on the screen, over her sweater ---------- */
+  #panel{ position:absolute; z-index:4; left:16px; right:16px; bottom:calc(10px + var(--bot));
+    transition:opacity .8s ease .7s, transform .8s cubic-bezier(.2,.8,.2,1) .7s; }
+  #panel::before{ content:""; position:absolute; z-index:-1; left:-16px; right:-16px; top:-70px; bottom:calc(-10px - var(--bot)); pointer-events:none;
+    background:linear-gradient(rgba(10,6,4,0), rgba(10,6,4,.6) 70px, rgba(10,6,4,.82)); }
+  #stage.intro #top{ opacity:0; transform:translateY(-12px); }
+  #stage.intro #panel{ opacity:0; transform:translateY(24px); }
+
+  /* the official video, through YouTube's own player, kept loaded but out of sight behind the photo.
+     It comes forward only if the phone refuses to start it from our button. */
+  #tv{ position:absolute; z-index:-1; left:0; bottom:0; width:200px; height:200px; opacity:0; pointer-events:none; overflow:hidden; border-radius:12px; background:#000; }
+  #tv.show{ z-index:50; left:50%; top:46%; bottom:auto; transform:translate(-50%,-50%); opacity:1; pointer-events:auto;
+    box-shadow:0 18px 40px rgba(0,0,0,.55), 0 0 0 1.5px rgba(255,255,255,.35); }
+  #tv iframe, #tv #yt{ display:block; width:200px; height:200px; border:0; }
+
+  .meta{ transition:opacity .18s ease, transform .18s ease; }
+  .meta.swap{ opacity:0; transform:translateY(6px); }
+  .kick{ display:flex; align-items:center; gap:7px; min-height:16px; font:800 10.5px var(--sans); letter-spacing:.16em; text-transform:uppercase; color:var(--acc); }
+  .eq{ display:none; gap:2.5px; align-items:flex-end; height:12px; }
+  .eq i{ width:3px; height:100%; border-radius:2px; background:var(--acc); transform-origin:bottom; animation:eq .9s ease-in-out infinite; }
+  .eq i:nth-child(2){ animation-delay:-.3s; } .eq i:nth-child(3){ animation-delay:-.6s; }
+  @keyframes eq{ 0%,100%{ transform:scaleY(.25); } 50%{ transform:scaleY(1); } }
+  #panel.playing .eq{ display:flex; }
+  .meta h2{ margin-top:5px; font:800 25px/1.12 var(--sans); letter-spacing:-.01em; }
+  .meta .by{ margin-top:3px; font:500 14px/1.3 var(--sans); color:rgba(255,255,255,.75); }
+  .bar{ position:relative; height:20px; margin-top:12px; }
+  .bar::before{ content:""; position:absolute; left:0; right:0; top:8px; height:4px; border-radius:4px; background:rgba(255,255,255,.28); }
+  .bar .fill{ position:absolute; left:0; top:8px; height:4px; width:0; border-radius:4px; background:#fff; }
+  .bar .knob{ position:absolute; top:4px; left:0; width:12px; height:12px; margin-left:-6px; border-radius:50%; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.3); }
+  .times{ display:flex; justify-content:space-between; font:600 11px var(--sans); color:rgba(255,255,255,.7); font-variant-numeric:tabular-nums; }
+  .ctl{ display:flex; align-items:center; justify-content:space-between; margin-top:4px; }
+  .ctl button{ position:relative; width:48px; height:54px; display:grid; place-items:center; }
+  .ctl svg{ width:30px; height:30px; fill:#fff; filter:drop-shadow(0 1px 3px rgba(0,0,0,.35)); }
+  .ctl .heart svg, .ctl .rep svg{ width:25px; height:25px; }
+  .ctl .heart svg{ fill:none; stroke:#fff; stroke-width:1.8; transition:transform .3s cubic-bezier(.3,1.6,.5,1); }
+  .ctl .heart.on svg{ fill:#ff7aa2; stroke:#ff7aa2; }
+  .ctl .heart.pop svg{ transform:scale(1.35); }
+  .ctl .rep svg{ fill:none; stroke:rgba(255,255,255,.65); stroke-width:2; }
+  .ctl .rep.on svg{ stroke:var(--acc); }
+  .ctl .rep.on::after{ content:""; position:absolute; bottom:6px; left:50%; width:4px; height:4px; margin-left:-2px; border-radius:50%; background:var(--acc); }
+  .ctl .play{ width:64px; height:64px; border-radius:50%; background:#fff; box-shadow:0 6px 16px rgba(0,0,0,.35); }
+  .ctl .play svg{ width:30px; height:30px; fill:#24160e; filter:none; }
+  .ctl .play .pa, #panel.playing .ctl .play .pl{ display:none; }
+  #panel.playing .ctl .play .pa{ display:block; }
+  .ctl button:active{ transform:scale(.9); }
+
+  #ytOut{ position:absolute; z-index:5; left:50%; bottom:calc(196px + var(--bot)); transform:translateX(-50%); display:none; white-space:nowrap;
+    padding:10px 16px; border-radius:99px; background:#fff; color:#24160e; font:800 14px var(--sans); text-decoration:none; box-shadow:0 8px 20px rgba(0,0,0,.35); }
+  #ytOut.on{ display:block; }
+
+  /* ---------- coach, toast, escape ---------- */
+  #coach{ position:absolute; z-index:95; left:0; top:0; display:flex; flex-direction:column; align-items:center; pointer-events:none;
+    opacity:0; visibility:hidden; transition:opacity .25s, visibility 0s linear .25s; }
+  #coach.on{ opacity:1; visibility:visible; transition:opacity .25s; }
+  #coach.above{ flex-direction:column-reverse; }
+  #coachHand{ height:36px; font-size:30px; line-height:36px; filter:drop-shadow(0 3px 5px rgba(0,0,0,.35)); animation:chU .9s ease-in-out infinite; }
+  #coach.above #coachHand{ animation-name:chD; }
+  #coachLbl{ padding:9px 16px; border-radius:99px; background:var(--cue); color:#1d1600; font:800 15px/1.25 var(--sans); white-space:nowrap;
+    box-shadow:0 6px 18px rgba(0,0,0,.25), 0 0 0 2px rgba(255,255,255,.85); }
+  @keyframes chU{ 50%{ transform:translateY(-7px); } }
+  @keyframes chD{ 50%{ transform:translateY(7px); } }
+  #toast{ position:absolute; z-index:99; left:50%; top:calc(78px + var(--top)); width:max-content; max-width:86%; padding:11px 17px; border-radius:17px;
+    background:rgba(30,18,12,.94); color:#fff; font:700 15px/1.4 var(--sans); text-align:center; box-shadow:0 10px 30px rgba(0,0,0,.35);
+    opacity:0; transform:translate(-50%,-14px); pointer-events:none; transition:opacity .3s, transform .4s cubic-bezier(.2,.9,.3,1.25); }
+  #toast.on{ opacity:1; transform:translate(-50%,0); }
+
+  #escape{ position:absolute; inset:0; z-index:200; display:grid; place-items:center; padding:calc(30px + var(--top)) 28px calc(30px + var(--bot)); background:#1b110c; text-align:center; }
+  .ebox{ display:flex; flex-direction:column; align-items:center; max-width:330px; }
+  .ebox .logo{ font-size:54px; }
+  .e1{ margin-top:12px; font:800 12.5px var(--sans); letter-spacing:.2em; text-transform:uppercase; color:#ffd38a; }
+  .e2{ font:600 21px/1.4 var(--sans); margin-top:10px; text-wrap:balance; }
+  .ebtn{ margin-top:24px; padding:15px 30px; border-radius:99px; background:#fff; color:#24160e; font:800 16px var(--sans); text-decoration:none; white-space:nowrap; }
+  .e3{ margin-top:18px; font:500 13.5px/1.5 var(--sans); color:rgba(255,255,255,.7); text-wrap:balance; }
+  .e3 b{ color:#fff; }
+  #eStay{ margin-top:18px; padding:10px 14px; font:700 13.5px var(--sans); color:rgba(255,255,255,.7); text-decoration:underline; text-underline-offset:4px; }
+  @media (prefers-reduced-motion:reduce){ #stage.idle #gloss::before{ animation:none; } }
+</style>
+</head>
+<body>
+<div id="stage" class="intro idle" data-look="gold">
+  <div id="slides"></div>
+  <canvas id="fx"></canvas>
+  <div id="gloss"></div>
+  <div id="shade"></div>
+
+  <header id="top">
+    <div id="segs"></div>
+    <p class="from"><small>Playing for</small><b>Jess</b></p>
+  </header>
+
+  <div id="tv"><div id="yt"></div></div>
+
+  <section id="panel" aria-label="Now playing">
+    <div class="meta">
+      <p class="kick"><span id="kick">🔊 Sound on</span><span class="eq"><i></i><i></i><i></i></span></p>
+      <h2 id="title"></h2>
+      <p class="by" id="artist"></p>
+    </div>
+    <div class="bar" data-tap><i class="fill"></i><i class="knob"></i></div>
+    <div class="times"><span id="cur">0:00</span><span id="dur">–:––</span></div>
+    <div class="ctl">
+      <button id="heart" class="heart on" type="button" aria-label="Liked"><svg viewBox="0 0 24 24"><path d="M12 20.5s-7.6-4.5-9.4-9.3C1.3 7.8 3.5 4.5 7 4.5c2.1 0 3.7 1.2 5 3 1.3-1.8 2.9-3 5-3 3.5 0 5.7 3.3 4.4 6.7-1.8 4.8-9.4 9.3-9.4 9.3z"/></svg></button>
+      <button class="prev" type="button" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M6 5h2.2v14H6zM19.5 5v14L9.2 12z"/></svg></button>
+      <button class="play" type="button" aria-label="Play or pause"><svg class="pl" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><svg class="pa" viewBox="0 0 24 24"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg></button>
+      <button class="next" type="button" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M15.8 5H18v14h-2.2zM4.5 5l10.3 7-10.3 7z"/></svg></button>
+      <button class="rep" type="button" aria-label="Repeat this song"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2.5l3 3-3 3"/><path d="M4 11V9.5a4 4 0 0 1 4-4h12"/><path d="M7 21.5l-3-3 3-3"/><path d="M20 13v1.5a4 4 0 0 1-4 4H4"/></svg></button>
+    </div>
+  </section>
+  <a id="ytOut" href="#" target="_blank" rel="noopener">Play it on YouTube instead ↗</a>
+
+  <div id="coach" aria-hidden="true"><span id="coachHand">👆</span><span id="coachLbl"></span></div>
+  <div id="toast"></div>
+
+  <div id="escape" hidden class="layer">
+    <div class="ebox">
+      <div class="logo">🎵</div>
+      <p class="e1">One moment</p>
+      <p class="e2">This one plays music, so it’s best in <span id="eWhere">your browser</span>.</p>
+      <a class="ebtn" id="eOut" href="#">Open in browser ›</a>
+      <p class="e3" id="eIos">If nothing happens, tap <b>•••</b> at the top right, then <b>Open in external browser</b>.</p>
+      <button id="eStay" type="button">Continue here instead</button>
+    </div>
+  </div>
+</div>
+<script src="app.js?v=1"></script>
+</body>
+</html>
