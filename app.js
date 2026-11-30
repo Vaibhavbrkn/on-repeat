@@ -269,7 +269,7 @@ const ptIn = (n) => { const r = n.getBoundingClientRect(), s = SR(); return { x:
 
 /* ============================================================ the two slides: the same photo, two looks */
 const SLIDES = SONGS.map((s, i) => {
-  const d = el("div", `slide ${s.look}${i ? "" : " on"}`, `<div class="ph"><img src="img/${s.look}.webp" alt="Jess" decoding="async"></div>`);
+  const d = el("div", `slide ${s.look}${i ? "" : " on"}`, `<div class="ph"><img src="img/${s.look}.webp?v=2" alt="Jess" decoding="async"></div>`);
   $("#slides").append(d);
   const seg = el("button", "", "<i><b></b></i>");
   seg.type = "button"; seg.setAttribute("aria-label", s.title);
@@ -371,7 +371,7 @@ window.onYouTubeIframeAPIReady = () => {
       onStateChange: (e) => {
         const S = YT.PlayerState;
         if (e.data === S.PLAYING){
-          playing = true; blocked = false; $("#ytOut").classList.remove("on"); reveal(false);
+          playing = true; blocked = adNow = false; $("#ytOut").classList.remove("on"); reveal(false);
           if (!everPlayed){ everPlayed = true; $("#kick").textContent = `Song ${IDX + 1} of ${SONGS.length}`; }
         }
         else if (e.data === S.PAUSED || e.data === S.CUED) playing = false;
@@ -383,7 +383,7 @@ window.onYouTubeIframeAPIReady = () => {
         panel.classList.toggle("playing", playing);
       },
       onError: (e) => {
-        ytErr = true; blocked = false; clearTimeout(blockT);
+        ytErr = true; blocked = adNow = false; clearInterval(blockT);
         playing = false; panel.classList.remove("playing");
         reveal(false);
         $("#ytOut").href = `https://www.youtube.com/watch?v=${SONGS[IDX].id}`;
@@ -401,15 +401,24 @@ window.onYouTubeIframeAPIReady = () => {
   $("#ytOut").href = `https://www.youtube.com/watch?v=${SONGS[0].id}`;
 })();
 
-/* if the phone refuses to start it from our button, point at the video itself */
+/* the video comes forward when YouTube runs an ad first (so she can see and skip it), or when the
+   phone refuses to start it from our button; it goes back out of sight once the song itself plays.
+   During an ad the player reports "unstarted" while its clock runs. */
+let adNow = false;
 function watchStart(){
-  clearTimeout(blockT);
-  blockT = setTimeout(() => {
-    if (ytErr) return;
-    if (!ytReady){ $("#ytOut").classList.add("on"); return; }
-    const st = player.getPlayerState();
-    if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING){ blocked = true; reveal(true); }
-  }, 3500);
+  clearInterval(blockT);
+  const t0 = performance.now();
+  let last = -1;
+  blockT = setInterval(() => {
+    const age = performance.now() - t0;
+    if (ytErr || age > 120000){ clearInterval(blockT); return; }
+    if (!ytReady){ if (age > 3500){ $("#ytOut").classList.add("on"); clearInterval(blockT); } return; }
+    const S = YT.PlayerState, st = player.getPlayerState(), ct = player.getCurrentTime() || 0;
+    if (st === S.PLAYING){ adNow = blocked = false; reveal(false); clearInterval(blockT); return; }
+    if (st === S.UNSTARTED && last >= 0 && ct > last + .05){ adNow = true; blocked = false; reveal(true); }
+    else if (!adNow && age > 3500 && st !== S.BUFFERING){ blocked = true; reveal(true); }
+    last = ct;
+  }, 400);
 }
 function play(){
   ac();
@@ -418,12 +427,12 @@ function play(){
   player.playVideo();
   watchStart();
 }
-function pause(){ clearTimeout(blockT); blocked = false; reveal(false); if (ytReady) player.pauseVideo(); }
+function pause(){ clearInterval(blockT); blocked = adNow = false; reveal(false); if (ytReady) player.pauseVideo(); }
 function toggle(){ if (playing) pause(); else play(); }
 
 /* real time and length, straight from the player */
 function show(){
-  if (!ytReady || !player.getDuration) return;
+  if (!ytReady || !player.getDuration || adNow || player.getPlayerState() === YT.PlayerState.UNSTARTED) return;
   const cur = player.getCurrentTime() || 0, dur = player.getDuration() || 0;
   const f = dur ? clamp(cur / dur, 0, 1) * 100 : 0;
   $(".fill").style.width = `${f}%`; $(".knob").style.left = `${f}%`;
@@ -435,7 +444,8 @@ setInterval(() => { show(); if (playing) playedSec += .25; }, 250);
 
 function cueTarget(){
   if (!started || !$("#escape").hidden) return null;
-  if (blocked){ const tv = $("#tv"); return visible(tv) ? [tv, "Tap the video to start", "above"] : null; }
+  if (adNow){ return visible(tv) ? [tv, "A YouTube ad first · skip it when you can", "above"] : null; }
+  if (blocked){ return visible(tv) ? [tv, "Tap the video to start", "above"] : null; }
   if (!everPlayed){ const b = $(".play"); return visible(b) ? [b, "Tap to play", "above"] : null; }
   if (IDX < SONGS.length - 1 && !seen.has(IDX + 1) && playedSec > (FAST ? 2 : 25)){ const b = $(".next"); return visible(b) ? [b, "Next song", "above"] : null; }
   return null;
